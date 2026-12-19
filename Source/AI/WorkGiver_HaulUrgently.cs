@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -18,10 +19,14 @@ namespace AllowTool {
 		}
 
 		public override IEnumerable<Thing> PotentialWorkThingsGlobal(Pawn pawn) {
+			var map = pawn?.Map;
+			if (map == null) yield break;
 			var things = GetHaulablesForPawn(pawn);
 			for (int i = 0; i < things.Count; i++) {
-				if (HaulAIUtility.PawnCanAutomaticallyHaulFast(pawn, things[i], false)) {
-					yield return things[i];
+				var thing = things[i];
+				if (thing != null && thing.Spawned && !thing.Destroyed && thing.Map == map
+					&& HaulAIUtility.PawnCanAutomaticallyHaulFast(pawn, thing, false)) {
+					yield return thing;
 				}
 			}
 		}
@@ -31,6 +36,7 @@ namespace AllowTool {
 		}
 
 		private static IReadOnlyList<Thing> GetHaulablesForPawn(Pawn pawn) {
+			if (pawn?.Map == null) return Array.Empty<Thing>();
 			return AllowToolController.Instance.HaulUrgentlyCache.GetDesignatedAndHaulableThingsForMap(
 				pawn.Map, Time.unscaledTime);
 		}

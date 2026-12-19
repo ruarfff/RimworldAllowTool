@@ -1,5 +1,4 @@
-﻿using HugsLib.Utils;
-using RimWorld;
+﻿using RimWorld;
 using Verse;
 
 namespace AllowTool {
@@ -17,7 +16,7 @@ namespace AllowTool {
 
 		protected override void FinalizeDesignationSucceeded() {
 			base.FinalizeDesignationSucceeded();
-			if (HugsLibUtility.ShiftIsHeld) {
+			if (AllowToolUtility.ShiftIsHeld) {
 				foreach (var colonist in Find.CurrentMap.mapPawns.FreeColonists) {
 					colonist.jobs.CheckForJobOverride();
 				}

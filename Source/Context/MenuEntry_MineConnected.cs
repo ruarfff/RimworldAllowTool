@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using HugsLib.Utils;
 using RimWorld;
 using Verse;
 
@@ -39,7 +38,7 @@ namespace AllowTool.Context {
 		private void MineDesignateSelectedOres(Map map) {
 			var toDesignate = Find.Selector.SelectedObjects.OfType<Thing>().Where(o => TryGetMineableAtPos(o.Position, map) != null);
 			foreach (var thing in toDesignate) {
-				thing.Position.ToggleDesignation(DesignationDefOf.Mine, true);
+				thing.Position.ToggleDesignation(DesignationDefOf.Mine, true, map);
 			}
 		}
 

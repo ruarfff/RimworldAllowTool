@@ -1,5 +1,4 @@
-﻿using HugsLib.Utils;
-using RimWorld;
+﻿using RimWorld;
 using Verse;
 
 namespace AllowTool {
@@ -26,7 +25,7 @@ namespace AllowTool {
 		}
 
 		public static AcceptanceReport FriendlyPawnIsValidTarget(Thing t) {
-			var result = !AllowToolUtility.PawnIsFriendly(t) || HugsLibUtility.ShiftIsHeld;
+			var result = !AllowToolUtility.PawnIsFriendly(t) || AllowToolUtility.ShiftIsHeld;
 			return result
 				? AcceptanceReport.WasAccepted
 				: new AcceptanceReport("Finish_off_floatMenu_reason_friendly".Translate());

@@ -1,5 +1,4 @@
 ﻿using System;
-using HugsLib;
 using Verse;
 
 namespace AllowTool {
@@ -92,7 +91,7 @@ namespace AllowTool {
 
 		private void RegisterForNextUpdate() {
 			if(updateScheduled) return;
-			HugsLibController.Instance.DoLater.DoNextUpdate(Update);
+			AllowToolController.Instance.DoNextUpdate(Update);
 			updateScheduled = true;
 		}
 	}

@@ -2,8 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using AllowTool.Settings;
-using HugsLib;
-using HugsLib.Utils;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -92,7 +90,7 @@ namespace AllowTool {
 				foreach (var cell in targetCells) {
 					currentCell = cell;
 					if (alreadyDesignatedCells.Contains(cell)) continue;
-					cell.ToggleDesignation(DesignationDefOf.Mine, true);
+					cell.ToggleDesignation(DesignationDefOf.Mine, true, map);
 				}
 			} catch (Exception e) {
 				AllowToolController.Logger.Error($"Error while placing Mine designations (cell {currentCell}): {e}");
@@ -124,7 +122,7 @@ namespace AllowTool {
 		private void ScheduleUpdateCallback() {
 			if (updateCallbackScheduled) return;
 			updateCallbackScheduled = true;
-			HugsLibController.Instance.DoLater.DoNextUpdate(updateCallback);
+			AllowToolController.Instance.DoNextUpdate(updateCallback);
 		}
 
 		private IEnumerable<IntVec3> EnumerateGridCells() {
@@ -177,7 +175,7 @@ namespace AllowTool {
 		}
 
 		private SectionCompleteAction GetSelectionCompleteAction() {
-			var invertMode = HugsLibUtility.ShiftIsHeld;
+			var invertMode = AllowToolUtility.ShiftIsHeld;
 			var windowisOpen = settingsWindow != null;
 			if (windowisOpen) {
 				if (invertMode) {
@@ -226,22 +224,25 @@ namespace AllowTool {
 		}
 
 		private void RevertToSavedWorldSettings() {
-			worldSettings = AllowToolController.Instance.WorldSettings.StripMine.Clone();
+			var saved = AllowToolController.Instance.WorldSettings?.StripMine;
+			worldSettings = saved != null ? saved.Clone() : new StripMineWorldSettings();
 		}
 
 		private void RevertToSavedGlobalSettings() {
-			globalSettings = AllowToolController.Instance.Handles.StripMineSettings.Value.Clone();
+			globalSettings = AllowToolController.Instance.Handles.StripMineSettings.Clone();
 		}
 
 		private void CommitWorldSettings() {
-			AllowToolController.Instance.WorldSettings.StripMine = worldSettings.Clone();
+			if (AllowToolController.Instance.WorldSettings != null && worldSettings != null) {
+				AllowToolController.Instance.WorldSettings.StripMine = worldSettings.Clone();
+			}
 		}
 
 		private void CommitGlobalSettings() {
-			var handle = AllowToolController.Instance.Handles.StripMineSettings;
-			if (!handle.Value.Equals(globalSettings)) {
-				handle.Value = globalSettings.Clone();
-				HugsLibController.SettingsManager.SaveChanges();
+			var settings = AllowToolController.Instance.Handles;
+			if (globalSettings != null && !settings.StripMineSettings.Equals(globalSettings)) {
+				settings.StripMineSettings = globalSettings.Clone();
+				AllowToolController.Instance.WriteSettings();
 			}
 		}
 

@@ -25,7 +25,7 @@ namespace AllowTool {
 
 				AllowToolController.Logger.Message("Applied compatibility patch for \"Pick Up And Haul\"");
 			} catch (Exception e) {
-				AllowToolController.Logger.ReportException(e, null, false, "Pick Up And Haul compatibility layer application");
+				AllowToolController.Logger.ReportException(e, "Pick Up And Haul compatibility layer application");
 			}
 		}
 	}

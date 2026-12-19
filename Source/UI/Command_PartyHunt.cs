@@ -12,7 +12,7 @@ namespace AllowTool {
 		private static readonly Vector2 overlayIconOffset = new Vector2(59f, 57f);
 
 		private static PartyHuntSettings WorldSettings {
-			get { return AllowToolController.Instance.WorldSettings.PartyHunt; }
+			get { return AllowToolController.Instance.WorldSettings?.PartyHunt; }
 		}
 
 		private readonly Pawn pawn;
@@ -22,7 +22,7 @@ namespace AllowTool {
 			icon = AllowToolDefOf.Textures.partyHunt;
 			defaultLabel = "PartyHuntToggle_label".Translate();
 			defaultDesc = "PartyHuntToggle_desc".Translate();
-			isActive = () => WorldSettings.PawnIsPartyHunting(pawn);
+			isActive = () => WorldSettings?.PawnIsPartyHunting(pawn) ?? false;
 			toggleAction = ToggleAction;
 			hotKey = KeyBindingDefOf.Misc9;
 			disabledReason = TryGetDisabledReason(pawn);
@@ -30,7 +30,9 @@ namespace AllowTool {
 		}
 
 		private void ToggleAction() {
-			WorldSettings.TogglePawnPartyHunting(pawn, !WorldSettings.PawnIsPartyHunting(pawn));
+			var settings = WorldSettings;
+			if (settings == null) return;
+			settings.TogglePawnPartyHunting(pawn, !settings.PawnIsPartyHunting(pawn));
 		}
 
 		public override GizmoResult GizmoOnGUI(Vector2 topLeft, float maxWidth, GizmoRenderParms renderParams) {
@@ -48,12 +50,14 @@ namespace AllowTool {
 
 		public override IEnumerable<FloatMenuOption> RightClickFloatMenuOptions {
 			get {
+				var settings = WorldSettings;
+				if (settings == null) yield break;
 				yield return AllowToolUtility.MakeCheckmarkOption("setting_partyHuntFinish_label", null, 
-					() => WorldSettings.AutoFinishOff, b => WorldSettings.AutoFinishOff = b);
+					() => settings.AutoFinishOff, b => settings.AutoFinishOff = b);
 				yield return AllowToolUtility.MakeCheckmarkOption("setting_partyHuntDesignated_label", null, 
-					() => WorldSettings.HuntDesignatedOnly, b => WorldSettings.HuntDesignatedOnly = b);
+					() => settings.HuntDesignatedOnly, b => settings.HuntDesignatedOnly = b);
 				yield return AllowToolUtility.MakeCheckmarkOption("setting_partyHuntUnforbid_label", null, 
-					() => WorldSettings.UnforbidDrops, b => WorldSettings.UnforbidDrops = b);
+					() => settings.UnforbidDrops, b => settings.UnforbidDrops = b);
 			}
 		}
 

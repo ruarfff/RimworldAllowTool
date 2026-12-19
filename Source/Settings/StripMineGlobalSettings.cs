@@ -1,32 +1,25 @@
 ﻿using System;
-using System.Xml.Serialization;
-using HugsLib.Settings;
 using UnityEngine;
+using Verse;
 
 namespace AllowTool.Settings {
 	/// <summary>
-	/// Stores settings for the Strip Mine designator that are common to all worlds
+	/// Stores settings for the Strip Mine designator that are common to all worlds.
 	/// </summary>
-	[Serializable]
-	public class StripMineGlobalSettings : SettingHandleConvertible, IEquatable<StripMineGlobalSettings> {
-		[XmlElement]
-		public Vector2 WindowPosition { get; set; }
+	public class StripMineGlobalSettings : IExposable, IEquatable<StripMineGlobalSettings> {
+		private Vector2 windowPosition;
 
-		public override bool ShouldBeSaved {
-			get { return !Equals(new StripMineGlobalSettings()); }
+		public Vector2 WindowPosition {
+			get => windowPosition;
+			set => windowPosition = value;
 		}
 
-		public override void FromString(string settingValue) {
-			SettingHandleConvertibleUtility.DeserializeValuesFromString(settingValue, this);
+		public void ExposeData() {
+			Scribe_Values.Look(ref windowPosition, "windowPosition");
 		}
 
 		public bool Equals(StripMineGlobalSettings other) {
-			return other != null &&
-					other.WindowPosition == WindowPosition;
-		}
-
-		public override string ToString() {
-			return SettingHandleConvertibleUtility.SerializeValuesToString(this);
+			return other != null && other.WindowPosition == WindowPosition;
 		}
 
 		public StripMineGlobalSettings Clone() {

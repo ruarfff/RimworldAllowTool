@@ -1,5 +1,4 @@
 ﻿using System.Linq;
-using HugsLib.Utils;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -29,7 +28,7 @@ namespace AllowTool {
 		}
 
 		public override AlertReport GetReport() {
-			if (AllowToolController.Instance.Handles.StorageSpaceAlertSetting.Value) {
+			if (AllowToolController.Instance.Handles.StorageSpaceAlertSetting) {
 				var alertCulprits =
 					AllowToolController.Instance.HaulUrgentlyCache.GetDesignatedThingsWithoutStorageSpace(); 
 				if (alertCulprits.Count > 0) {

@@ -17,10 +17,11 @@ namespace AllowTool.Patches {
 		private static bool overlayInjected;
 
 		[HarmonyPrepare]
-		private static void PrePatch() {
+		private static bool PrePatch() {
 			LongEventHandler.ExecuteWhenFinished(() => {
 				if (!overlayInjected) AllowToolController.Logger.Error("Command_GizmoOnGUI infix could not be applied.");
 			});
+			return true;
 		}
 
 		[HarmonyTranspiler]

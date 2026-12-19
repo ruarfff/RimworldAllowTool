@@ -1,5 +1,4 @@
 ﻿using System;
-using HugsLib.Settings;
 using UnityEngine;
 using Verse;
 
@@ -12,22 +11,16 @@ namespace AllowTool.Context {
 
 		protected delegate void MenuActionMethod(Designator designator, Map map);
 
-		private SettingHandle<bool> enabledHandle;
+		public string SettingKey => SettingHandlePrefix + SettingHandleSuffix;
 
 		public bool Enabled {
-			get { return enabledHandle == null || enabledHandle.Value; }
-		}
-
-		public SettingHandle<bool> RegisterSettingHandle(ModSettingsPack pack) {
-			return enabledHandle = pack.GetHandle(SettingHandlePrefix + SettingHandleSuffix,
-				"setting_providerPrefix".Translate(Label),
-				"setting_provider_desc".Translate(), true);
+			get { return AllowToolController.Instance.Handles.IsContextMenuEntryEnabled(SettingKey); }
 		}
 
 		protected abstract string BaseTextKey { get; }
 		protected abstract string SettingHandleSuffix { get; }
 
-		protected virtual string Label {
+		public virtual string Label {
 			get { return BaseTextKey.Translate(); }
 		}
 

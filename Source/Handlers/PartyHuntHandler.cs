@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using AllowTool.Settings;
-using HugsLib.Utils;
 using RimWorld;
 using Verse;
 using Verse.AI;
@@ -20,34 +19,39 @@ namespace AllowTool {
 		// stop attacking and don't target downed animals if auto finish off is enabled
 		private static readonly HuntingTargetFilter HuntingTargetAttackFilter =
 			(target, hunter) => !target.HasDesignation(DesignationDefOf.Tame)
-				&& (!target.Downed || (CanDoCommonerWork(hunter) && !WorldSettings.AutoFinishOff));
+				&& (!target.Downed || (CanDoCommonerWork(hunter) && !(WorldSettings?.AutoFinishOff ?? false)));
 		private static readonly HuntingTargetFilter HuntingTargetFinishFilter = 
 			(target, _) => target.Downed && !target.HasDesignation(AllowToolDefOf.FinishOffDesignation);
 		private static readonly List<HuntingTargetCandidate> huntingTargetCandidates = new List<HuntingTargetCandidate>();
 
 		private static PartyHuntSettings WorldSettings {
-			get { return AllowToolController.Instance.WorldSettings.PartyHunt; }
+			get { return AllowToolController.Instance.WorldSettings?.PartyHunt; }
 		}
 
 		public static Gizmo TryGetGizmo(Pawn pawn) {
-			if (pawn.Name == null || !pawn.Drafted || !AllowToolController.Instance.Handles.PartyHuntSetting) return null;
+			if (pawn == null || !pawn.Spawned || pawn.Map == null || pawn.Name == null || !pawn.Drafted
+				|| !AllowToolController.Instance.Handles.PartyHuntSetting || WorldSettings == null) return null;
 			return new Command_PartyHunt(pawn);
 		}
 
 		public static void OnPawnUndrafted(Pawn pawn) {
-			WorldSettings.TogglePawnPartyHunting(pawn, false);
+			if (pawn == null) return;
+			WorldSettings?.TogglePawnPartyHunting(pawn, false);
 		}
 
 		public static void DoBehaviorForPawn(JobDriver_Wait driver) {
-			var hunter = driver.pawn;
-			if (!AllowToolController.Instance.Handles.PartyHuntSetting || !WorldSettings.PawnIsPartyHunting(hunter)) return;
+			var hunter = driver?.pawn;
+			var settings = WorldSettings;
+			if (hunter == null || !hunter.Spawned || hunter.Destroyed || hunter.Map == null || settings == null) return;
+			if (!AllowToolController.Instance.Handles.PartyHuntSetting || !settings.PawnIsPartyHunting(hunter)) return;
 			var verb = hunter.TryGetAttackVerb(null, !hunter.IsColonist);
-			if (hunter.Faction != null 
-				&& driver.job.def == JobDefOf.Wait_Combat 
+			if (verb != null
+				&& hunter.Faction != null 
+				&& driver.job?.def == JobDefOf.Wait_Combat 
 				&& AllowToolUtility.PawnCapableOfViolence(hunter) 
 				&& !hunter.stances.FullBodyBusy) {
 				// fire at target
-				if (hunter.drafter.FireAtWill) {
+				if (hunter.drafter != null && hunter.drafter.FireAtWill) {
 					// fudge melee range for easier target acquisition
 					var weaponRange = verb.verbProps.IsMeleeAttack ? 2 : verb.verbProps.range;
 					var target = TryFindHuntingTarget(hunter, verb.verbProps.minRange, weaponRange, HuntingTargetAttackFilter);
@@ -57,7 +61,7 @@ namespace AllowTool {
 					}
 				}
 				// finish off targets. Wait for everyone to finish firing to avoid catching stray bullets
-				if(!hunter.stances.FullBodyBusy && WorldSettings.AutoFinishOff 
+				if (!hunter.stances.FullBodyBusy && settings.AutoFinishOff 
 					&& CanDoCommonerWork(hunter) && !AnyHuntingPartyMembersInCombat(hunter, MaxPartyMemberDistance)) {
 					// try mark a downed animal
 					var target = TryFindHuntingTarget(hunter, 0, MaxFinishOffDistance, HuntingTargetFinishFilter);
@@ -76,33 +80,40 @@ namespace AllowTool {
 		}
 
 		private static bool AnyHuntingPartyMembersInCombat(Pawn centerPawn, float maxPartyMemberDistance) {
-			return centerPawn.Map.mapPawns.FreeColonists.Where(
-				p => WorldSettings.PawnIsPartyHunting(p) && centerPawn.Position.DistanceTo(p.Position) <= maxPartyMemberDistance
-			).Any(p => p.stances.FullBodyBusy);
+			var map = centerPawn?.Map;
+			var settings = WorldSettings;
+			if (map?.mapPawns == null || settings == null) return false;
+			return map.mapPawns.FreeColonists.Where(
+				p => p != null && p.Spawned && p.Map == map && settings.PawnIsPartyHunting(p)
+					&& centerPawn.Position.DistanceTo(p.Position) <= maxPartyMemberDistance
+			).Any(p => p.stances != null && p.stances.FullBodyBusy);
 		}
 
 		private static Pawn TryFindHuntingTarget(Pawn searcher, float minDistance, float maxDistance, HuntingTargetFilter targetFilter) {
+			var map = searcher?.Map;
+			var settings = WorldSettings;
+			if (map?.mapPawns == null || settings == null) return null;
 			var minDistanceSquared = minDistance * minDistance;
 			var maxDistanceSquared = maxDistance * maxDistance;
 
 			bool validator(Pawn pawn) {
-				if (pawn == null) return false;
+				if (pawn == null || !pawn.Spawned || pawn.Destroyed || pawn.Map != map) return false;
 				var distanceSquared = (searcher.Position - pawn.Position).LengthHorizontalSquared;
 				if (distanceSquared < minDistanceSquared || distanceSquared > maxDistanceSquared) {
 					return false;
 				}
-				if (pawn.Position.Fogged(searcher.Map) || !searcher.CanSee(pawn)) {
+				if (pawn.Position.Fogged(map) || !searcher.CanSee(pawn)) {
 					return false;
 				}
 				return pawn.RaceProps != null
 						&& pawn.RaceProps.Animal
 						&& pawn.Faction == null
-						&& (!WorldSettings.HuntDesignatedOnly || pawn.HasDesignation(DesignationDefOf.Hunt))
+						&& (!settings.HuntDesignatedOnly || pawn.HasDesignation(DesignationDefOf.Hunt))
 						&& (targetFilter == null || targetFilter(pawn, searcher));
 			}
 
 			huntingTargetCandidates.Clear();
-			var mapPawns = searcher.Map.mapPawns.AllPawnsSpawned;
+			var mapPawns = map.mapPawns.AllPawnsSpawned;
 			for (var i = 0; i < mapPawns.Count; i++) {
 				var pawn = mapPawns[i];
 				if (validator(pawn)) {
@@ -116,7 +127,7 @@ namespace AllowTool {
 		private static void ResetAutoUndraftTimer(Pawn_DraftController draftController) {
 			// resets the expiration timer on the pawn draft
 			var undrafter = (AutoUndrafter)AllowToolController.Instance.Reflection.DraftControllerAutoUndrafterField.GetValue(draftController);
-			undrafter.Notify_Drafted();
+			undrafter?.Notify_Drafted();
 		}
 
 		private static bool CanDoCommonerWork(Pawn pawn) {

@@ -1,5 +1,4 @@
-﻿using HugsLib.Utils;
-using RimWorld;
+﻿using RimWorld;
 using Verse;
 
 namespace AllowTool {
@@ -41,8 +40,8 @@ namespace AllowTool {
 		private static bool PlantMatchesModifierKeyFilter(PlantProperties props) {
 			bool plantIsCrop() => props.harvestTag == "Standard";
 			bool plantIsTree() => props.harvestTag == "Wood";
-			bool shiftHeld = HugsLibUtility.ShiftIsHeld,
-				controlHeld = HugsLibUtility.ControlIsHeld;
+			bool shiftHeld = AllowToolUtility.ShiftIsHeld,
+				controlHeld = AllowToolUtility.ControlIsHeld;
 			return !shiftHeld && !controlHeld ||
 					shiftHeld && plantIsCrop() ||
 					controlHeld && plantIsTree();

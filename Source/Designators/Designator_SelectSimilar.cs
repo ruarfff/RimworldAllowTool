@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using HugsLib.Utils;
 using RimWorld;
 using Verse;
 
@@ -78,9 +77,9 @@ namespace AllowTool {
 		}
 
 		public bool SelectionLimitAllowsAdditionalThing() {
-			return Find.Selector.NumSelected < AllowToolController.Instance.Handles.SelectionLimitSetting.Value 
+			return Find.Selector.NumSelected < AllowToolController.Instance.Handles.SelectionLimitSetting 
 				|| SelectingSingleCell 
-				|| HugsLibUtility.AltIsHeld;
+				|| AllowToolUtility.AltIsHeld;
 		}
 
 		// generate an index of defs to compare other things against, based on currently selected things
@@ -140,7 +139,7 @@ namespace AllowTool {
 		}
 
 		private void ProcessSingleCellClick(IntVec3 cell) {
-			if (!HugsLibUtility.ShiftIsHeld) {
+			if (!AllowToolUtility.ShiftIsHeld) {
 				Find.Selector.ClearSelection();
 				ReindexSelectionConstraints();
 			}

@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using HugsLib.Settings;
-using HugsLib.Utils;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -99,7 +97,7 @@ namespace AllowTool.Context {
 			var designator = TryResolveCommandToDesignator(command);
 			if (designator != null) {
 				try {
-					if (!AllowToolController.Instance.Handles.ContextOverlaySetting.Value) return;
+					if (!AllowToolController.Instance.Handles.ContextOverlaySetting) return;
 					if (designatorMenuProviders.ContainsKey(designator)) {
 						var verticalOffset = command is Command_Toggle ? 
 							56f : 0f; // checkmark/cross is in the way, use lower right corner
@@ -117,7 +115,7 @@ namespace AllowTool.Context {
 		public static bool TryProcessDesignatorInput(Designator designator) {
 			try {
 				if (Event.current.button == (int)MouseButtons.Left 
-					&& HugsLibUtility.ShiftIsHeld 
+					&& AllowToolUtility.ShiftIsHeld 
 					&& AllowToolController.Instance.Handles.ReverseDesignatorPickSetting) {
 					return TryPickDesignatorFromReverseDesignator(designator);
 				} else if (Event.current.button == (int)MouseButtons.Right) {
@@ -156,7 +154,7 @@ namespace AllowTool.Context {
 					provider = GetMenuProviderForDesignator(selectedDesignator);
 				}
 				provider.TryInvokeHotkeyAction(selectedDesignator);
-			} else if (AllowToolController.Instance.Handles.ExtendedContextActionSetting.Value) {
+			} else if (AllowToolController.Instance.Handles.ExtendedContextActionSetting) {
 				// activate hotkey action for first visible reverse designator
 				foreach (var reverseDesignator in currentDrawnReverseDesignators.Values) {
 					if (designatorMenuProviders.TryGetValue(reverseDesignator, out ContextMenuProvider reverseProvider)) {
@@ -178,8 +176,8 @@ namespace AllowTool.Context {
 			RegisterReverseDesignatorPair(designator, (Command)designatorButton);
 		}
 
-		internal static IEnumerable<SettingHandle<bool>> RegisterMenuEntryHandles(ModSettingsPack pack) {
-			return menuProviders.SelectMany(p => p.RegisterEntryHandles(pack));
+		internal static IEnumerable<BaseContextMenuEntry> EnumerateContextMenuEntries() {
+			return menuProviders.SelectMany(p => p.Entries);
 		}
 
 		private static void PrepareReverseDesignatorContextMenus() {
@@ -241,7 +239,7 @@ namespace AllowTool.Context {
 					if (hasDesignation) return true;
 					var hasDesignateAll = (bool)AllowToolController.Instance.Reflection.DesignatorHasDesignateAllFloatMenuOptionField.GetValue(designator);
 					if (hasDesignateAll) return true;
-					var getOptionsMethod = designator.GetType().GetMethod("get_RightClickFloatMenuOptions", HugsLibUtility.AllBindingFlags);
+					var getOptionsMethod = designator.GetType().GetMethod("get_RightClickFloatMenuOptions", AllowToolUtility.AllBindingFlags);
 					var hasOptionsMethod = getOptionsMethod != null && getOptionsMethod.DeclaringType != typeof(Designator);
 					if (hasOptionsMethod) return true;
 				}

@@ -28,7 +28,7 @@ namespace AllowTool {
 		}
 
 		private static void AddIconReplacementSupport(Command_Toggle toggle, Designator standInDesignator) {
-			if (AllowToolController.Instance.Handles.ReplaceIconsSetting.Value) {
+			if (AllowToolController.Instance.Handles.ReplaceIconsSetting) {
 				toggle.icon = standInDesignator.icon;
 			}
 		}

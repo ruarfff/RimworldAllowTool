@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HugsLib.Settings;
 using Verse;
 
 namespace AllowTool.Context {
@@ -46,8 +45,6 @@ namespace AllowTool.Context {
 			return false;
 		}
 
-		public IEnumerable<SettingHandle<bool>> RegisterEntryHandles(ModSettingsPack pack) {
-			return entries.Select(e => e.RegisterSettingHandle(pack));
-		}
+		public IEnumerable<BaseContextMenuEntry> Entries => entries;
 	}
 }

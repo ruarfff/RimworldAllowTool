@@ -1,74 +1,115 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Reflection;
 using AllowTool.Context;
 using AllowTool.Settings;
-using HugsLib;
-using HugsLib.Utils;
+using HarmonyLib;
 using UnityEngine;
 using Verse;
 
 namespace AllowTool {
 	/// <summary>
-	/// The hub of the mod. 
+	/// The hub of the mod.
 	/// </summary>
-	[EarlyInit]
-	public class AllowToolController : ModBase {
+	public class AllowToolController : Mod {
+		private const float CacheUpdateIntervalSeconds = 0.02f;
+
 		public static AllowToolController Instance { get; private set; }
+		internal static AllowToolLogger Logger { get; } = new AllowToolLogger();
 
-		public override string ModIdentifier {
-			get { return "AllowTool"; }
+		private readonly object updateQueueLock = new object();
+		private List<Action> pendingUpdateActions = new List<Action>();
+		private List<Action> executingUpdateActions = new List<Action>();
+
+		private WorldSettings worldSettings;
+		public WorldSettings WorldSettings {
+			get {
+				if (worldSettings == null && Find.World != null) {
+					worldSettings = Find.World.GetComponent<WorldSettings>();
+				}
+				return worldSettings;
+			}
+			private set => worldSettings = value;
 		}
 
-		// needed to access protected field from static getter below
-		private ModLogger GetLogger {
-			get { return base.Logger; }
-		}
-		internal new static ModLogger Logger {
-			get { return Instance.GetLogger; }
-		}
-
-		public WorldSettings WorldSettings { get; private set; }
-		public ModSettingsHandler Handles { get; private set; }
+		public AllowToolSettings Handles { get; private set; }
 		public ReflectionHandler Reflection { get; private set; }
 		internal HaulUrgentlyCacheHandler HaulUrgentlyCache { get; private set; }
 		private HotKeyHandler hotKeys;
 		private bool dependencyRefreshScheduled;
 		private bool modSettingsHaveChanged;
 		private int fixedUpdateCount;
+		private float nextCacheUpdateTime;
 
-		private AllowToolController() {
+		public AllowToolController(ModContentPack content) : base(content) {
 			Instance = this;
-		}
-
-		public override void EarlyInitialize() {
-			Handles = new ModSettingsHandler();
-			Handles.PackSettingsChanged += () => modSettingsHaveChanged = true;
+			Handles = GetSettings<AllowToolSettings>();
 			Reflection = new ReflectionHandler();
 			Reflection.PrepareReflection();
 			HaulUrgentlyCache = new HaulUrgentlyCacheHandler();
 			hotKeys = new HotKeyHandler();
+			new Harmony("ruarfff.AllowTool").PatchAll(Assembly.GetExecutingAssembly());
 			// wait for other mods to be loaded
 			LongEventHandler.QueueLongEvent(PickUpAndHaulCompatHandler.Apply, null, false, null);
 		}
 
-		public override void FixedUpdate() {
-			HaulUrgentlyCache.ProcessCacheEntries(fixedUpdateCount, Time.unscaledTime);
-			fixedUpdateCount++;
+		public override string SettingsCategory() {
+			return "Allow Tool";
 		}
 
-		public override void Tick(int currentTick) {
+		public override void DoSettingsWindowContents(Rect inRect) {
+			Handles.DoWindowContents(inRect, () => modSettingsHaveChanged = true);
+		}
+
+		public override void WriteSettings() {
+			base.WriteSettings();
+			if (!modSettingsHaveChanged) return;
+			modSettingsHaveChanged = false;
+			ResolveAllDesignationCategories();
+			if (AllowToolUtility.ReverseDesignatorDatabaseInitialized) {
+				Find.ReverseDesignatorDatabase.Reinit();
+			}
+		}
+
+		internal void DoNextUpdate(Action action) {
+			if (action == null) return;
+			if (Current.ProgramState == ProgramState.Playing && Current.Game != null) {
+				lock (updateQueueLock) {
+					pendingUpdateActions.Add(action);
+				}
+			} else {
+				LongEventHandler.ExecuteWhenFinished(action);
+			}
+		}
+
+		internal void OnGameUpdate() {
+			DrainUpdateActions();
+			var now = Time.unscaledTime;
+			if (now >= nextCacheUpdateTime) {
+				nextCacheUpdateTime = now + CacheUpdateIntervalSeconds;
+				HaulUrgentlyCache.ProcessCacheEntries(fixedUpdateCount, now);
+				fixedUpdateCount++;
+			}
+		}
+
+		internal void OnGameTick(int currentTick) {
 			DesignationCleanupHandler.Tick(currentTick);
 		}
 
-		public override void OnGUI() {
+		internal void OnGUI() {
 			hotKeys.OnGUI();
 		}
 
-		public override void WorldLoaded() {
-			WorldSettings = Find.World.GetComponent<WorldSettings>();
+		internal void OnWorldLoaded() {
+			lock (updateQueueLock) {
+				pendingUpdateActions.Clear();
+			}
+			nextCacheUpdateTime = 0f;
+			WorldSettings = Find.World?.GetComponent<WorldSettings>();
 			HaulUrgentlyCache.ClearCacheForAllMaps();
 		}
 
-		public override void MapLoaded(Map map) {
+		internal void OnMapLoaded(Map map) {
 			// hidden worktypes can get disabled under unknown circumstances (other mods are involved)
 			// make sure they always revert to being enabled.
 			// Don't do this for visible work types- player could have disabled the worktype manually
@@ -80,34 +121,20 @@ namespace AllowTool {
 			}
 		}
 
-		public override void MapDiscarded(Map map) {
+		internal void OnMapDiscarded(Map map) {
 			HaulUrgentlyCache.ClearCacheForMap(map);
-		}
-
-		public override void SettingsChanged() {
-			if (!modSettingsHaveChanged) return;
-			modSettingsHaveChanged = false;
-			ResolveAllDesignationCategories();
-			if (AllowToolUtility.ReverseDesignatorDatabaseInitialized) {
-				Find.ReverseDesignatorDatabase.Reinit();
-			}
 		}
 
 		internal void OnBeforeImpliedDefGeneration() {
 			try {
-				// setting handles bust be created after language data is loaded
-				// and before DesignationCategoryDef.ResolveDesignators is called
-				// implied def generation is a good loading stage to do that on
-				Handles.PrepareSettingsHandles(Instance.Settings);
-
-				if (!Handles.HaulWorktypeSetting) {
+				if (AllowToolDefOf.HaulingUrgent != null && !Handles.HaulWorktypeSetting) {
 					AllowToolDefOf.HaulingUrgent.visible = false;
 				}
-				if (Handles.FinishOffWorktypeSetting) {
+				if (AllowToolDefOf.FinishingOff != null && Handles.FinishOffWorktypeSetting) {
 					AllowToolDefOf.FinishingOff.visible = true;
 				}
 			} catch (Exception e) {
-				Logger.Error("Error during early setting handle setup: "+e);
+				Logger.Error("Error during early setting setup: " + e);
 			}
 		}
 
@@ -124,7 +151,7 @@ namespace AllowTool {
 			if (dependencyRefreshScheduled) return;
 			dependencyRefreshScheduled = true;
 			// push the job to the next frame to avoid repeating this for every category as the game loads
-			HugsLibController.Instance.DoLater.DoNextUpdate(() => {
+			DoNextUpdate(() => {
 				try {
 					dependencyRefreshScheduled = false;
 					hotKeys.RebindAllDesignators();
@@ -136,9 +163,26 @@ namespace AllowTool {
 			});
 		}
 
+		private void DrainUpdateActions() {
+			lock (updateQueueLock) {
+				if (pendingUpdateActions.Count == 0) return;
+				var temp = executingUpdateActions;
+				executingUpdateActions = pendingUpdateActions;
+				pendingUpdateActions = temp;
+			}
+			for (int i = 0; i < executingUpdateActions.Count; i++) {
+				try {
+					executingUpdateActions[i]();
+				} catch (Exception e) {
+					Logger.ReportException(e, "deferred update action");
+				}
+			}
+			executingUpdateActions.Clear();
+		}
+
 		private void ResolveAllDesignationCategories() {
 			foreach (var categoryDef in DefDatabase<DesignationCategoryDef>.AllDefs) {
-				Reflection.DesignationCategoryDefResolveDesignatorsMethod.Invoke(categoryDef, new object[0]);
+				Reflection.DesignationCategoryDefResolveDesignatorsMethod.Invoke(categoryDef, Array.Empty<object>());
 			}
 		}
 	}

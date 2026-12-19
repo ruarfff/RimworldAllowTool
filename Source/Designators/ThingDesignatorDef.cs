@@ -1,6 +1,5 @@
 ﻿// ReSharper disable UnassignedField.Global
 using System;
-using HugsLib;
 using UnityEngine;
 using Verse;
 
@@ -49,7 +48,7 @@ namespace AllowTool {
 				if (resolved) {
 					onLoaded(texture);
 				} else {
-					HugsLibController.Instance.DoLater.DoNextUpdate(() => {
+					AllowToolController.Instance.DoNextUpdate(() => {
 						resolved = true;
 						texture = ContentFinder<Texture2D>.Get(path);
 						onLoaded(texture);

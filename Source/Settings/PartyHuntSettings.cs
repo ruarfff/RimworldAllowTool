@@ -27,7 +27,7 @@ namespace AllowTool.Settings {
 			// convert to list for serialization
 			var partyHuntingList = new List<int>(partyHuntingPawns);
 			Scribe_Collections.Look(ref partyHuntingList, "pawns");
-			partyHuntingPawns = new HashSet<int>(partyHuntingList);
+			partyHuntingPawns = partyHuntingList != null ? new HashSet<int>(partyHuntingList) : new HashSet<int>();
 
 			Scribe_Values.Look(ref autoFinishOff, "finishOff", true);
 			Scribe_Values.Look(ref huntDesignatedOnly, "designatedOnly");
@@ -35,10 +35,11 @@ namespace AllowTool.Settings {
 		}
 
 		public bool PawnIsPartyHunting(Pawn pawn) {
-			return partyHuntingPawns.Contains(pawn.thingIDNumber);
+			return pawn != null && partyHuntingPawns.Contains(pawn.thingIDNumber);
 		}
 
 		public void TogglePawnPartyHunting(Pawn pawn, bool enable) {
+			if (pawn == null) return;
 			var id = pawn.thingIDNumber;
 			if (enable) {
 				partyHuntingPawns.Add(id);

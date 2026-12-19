@@ -20,11 +20,13 @@ namespace AllowTool {
 		}
 
 		public IReadOnlyList<Thing> GetDesignatedThingsForMap(Map map, float currentTime) {
+			if (map == null) return Array.Empty<Thing>();
 			RecacheIfNeeded(map, currentTime);
 			return cacheEntries[map].DesignatedThings;
 		}
 
 		public IReadOnlyList<Thing> GetDesignatedAndHaulableThingsForMap(Map map, float currentTime) {
+			if (map == null) return Array.Empty<Thing>();
 			RecacheIfNeeded(map, currentTime);
 			return cacheEntries[map].DesignatedHaulableThings;
 		}
@@ -34,15 +36,18 @@ namespace AllowTool {
 		}
 
 		public void ClearCacheForMap(Map map) {
+			if (map == null) return;
 			cacheEntries.Remove(map);
+			noStorageTracker.ClearCacheForMap(map);
 		}
 
 		public void ClearCacheForAllMaps() {
 			cacheEntries.Clear();
+			noStorageTracker.ClearCache();
 		}
 
 		public void ProcessCacheEntries(int currentFrame, float currentTime) {
-			if (AllowToolController.Instance.Handles.StorageSpaceAlertSetting.Value) {
+			if (AllowToolController.Instance.Handles.StorageSpaceAlertSetting) {
 				var map = Find.CurrentMap;
 				if (map != null) {
 					noStorageTracker.ProcessDesignations(map, currentFrame, currentTime);
@@ -67,8 +72,13 @@ namespace AllowTool {
 			var mapDesignations = map.designationManager.AllDesignations;
 			for (var i = 0; i < mapDesignations.Count; i++) {
 				var des = mapDesignations[i];
-				if (des.def == AllowToolDefOf.HaulUrgentlyDesignation && des.target.Thing != null) {
-					targetList.Add(des.target.Thing);
+				var thing = des.target.Thing;
+				if (des.def == AllowToolDefOf.HaulUrgentlyDesignation
+					&& thing != null
+					&& thing.Spawned
+					&& !thing.Destroyed
+					&& thing.Map == map) {
+					targetList.Add(thing);
 				}
 			}
 		}
@@ -112,7 +122,7 @@ namespace AllowTool {
 			private readonly List<CacheEntry> targetCache = new List<CacheEntry>();
 			private readonly List<GlobalTargetInfo> outputList = new List<GlobalTargetInfo>();
 			private readonly Comparison<GlobalTargetInfo> consistentTargetOrderComparer =
-				(t1, t2) => t1.Thing.thingIDNumber.CompareTo(t2.Thing.thingIDNumber);
+				(t1, t2) => (t1.Thing?.thingIDNumber ?? 0).CompareTo(t2.Thing?.thingIDNumber ?? 0);
 			private int cachedForMapId = -1;
 			private HashSet<Thing> reservedThingsCache;
 			private int reservedThingsCacheExpirationUpdate = int.MinValue;
@@ -165,6 +175,8 @@ namespace AllowTool {
 							thing.thingIDNumber % RecacheUpdateInterval == currentUpdateProcessingOffset;
 						if (thingShouldBeProcessedThisUpdate
 							&& thing.Spawned
+							&& !thing.Destroyed
+							&& thing.Map == map
 							&& !reservedThingsCache.Contains(thing)
 							&& HasNoHaulDestination(thing)) {
 							// prepending new elements ensures that expired entries are always at the end of the list 
@@ -177,7 +189,13 @@ namespace AllowTool {
 
 			public List<GlobalTargetInfo> GetDesignatedThingsWithoutStorage() {
 				outputList.Clear();
-				for (var i = 0; i < targetCache.Count; i++) {
+				var currentMap = Find.CurrentMap;
+				for (var i = targetCache.Count - 1; i >= 0; i--) {
+					var thing = targetCache[i].Target.Thing;
+					if (thing == null || !thing.Spawned || thing.Destroyed || (currentMap != null && thing.Map != currentMap)) {
+						targetCache.RemoveAt(i);
+						continue;
+					}
 					outputList.Add(targetCache[i].Target);
 				}
 				// the list of targets rotates as cache is refreshed. Sort guarantees a consistent order for the tooltip
@@ -187,6 +205,13 @@ namespace AllowTool {
 
 			public void ClearCache() {
 				targetCache.Clear();
+				cachedForMapId = -1;
+			}
+
+			public void ClearCacheForMap(Map map) {
+				if (map != null && cachedForMapId == map.uniqueID) {
+					ClearCache();
+				}
 			}
 
 			private HashSet<Thing> GetReservedThingsOnMap(Map map) {
@@ -197,6 +222,7 @@ namespace AllowTool {
 			}
 
 			private bool HasNoHaulDestination(Thing t) {
+				if (t == null || !t.Spawned || t.Destroyed || t.Map == null) return false;
 				return !StoreUtility.TryFindBestBetterStorageFor(t, null, t.Map,
 					StoreUtility.CurrentStoragePriorityOf(t), Faction.OfPlayer, out _, out _);
 			}

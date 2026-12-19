@@ -1,8 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using HugsLib;
-using HugsLib.Utils;
+using System.Reflection;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -10,6 +9,50 @@ using Verse.Sound;
 
 namespace AllowTool {
 	public static class AllowToolUtility {
+		internal const BindingFlags AllBindingFlags =
+			BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+
+		public static bool ShiftIsHeld =>
+			(Event.current?.shift ?? false) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+
+		public static bool ControlIsHeld =>
+			(Event.current?.control ?? false) || (Event.current?.command ?? false)
+			|| Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)
+			|| Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+
+		public static bool AltIsHeld =>
+			(Event.current?.alt ?? false) || Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+
+		public static bool HasDesignation(this Thing thing, DesignationDef def) {
+			return thing?.Map?.designationManager?.DesignationOn(thing, def) != null;
+		}
+
+		public static void ToggleDesignation(this Thing thing, DesignationDef def, bool enable) {
+			var manager = thing?.Map?.designationManager;
+			if (manager == null || def == null) return;
+			var existing = manager.DesignationOn(thing, def);
+			if (enable && existing == null) {
+				manager.AddDesignation(new Designation(thing, def));
+			} else if (!enable && existing != null) {
+				manager.RemoveDesignation(existing);
+			}
+		}
+
+		public static void ToggleDesignation(this IntVec3 cell, DesignationDef def, bool enable, Map map = null) {
+			var targetMap = map ?? Find.CurrentMap;
+			var manager = targetMap?.designationManager;
+			if (manager == null || def == null || !cell.InBounds(targetMap)) return;
+			var existing = manager.DesignationAt(cell, def);
+			if (enable && existing == null) {
+				manager.AddDesignation(new Designation(cell, def));
+			} else if (!enable && existing != null) {
+				manager.RemoveDesignation(existing);
+			}
+		}
+
+		public static string ListElements<T>(this IEnumerable<T> elements) {
+			return elements == null ? string.Empty : string.Join(", ", elements);
+		}
 		// unforbids forbidden things in a cell and returns the number of hits
 		public static int ToggleForbiddenInCell(IntVec3 cell, Map map, bool makeForbidden) {
 			if(map == null) throw new NullReferenceException("map is null");
@@ -103,7 +146,7 @@ namespace AllowTool {
 			return new ATFloatMenuOption(labelKey.Translate(), () => {
 				setter(!getter());
 				checkOn = getter();
-				HugsLibController.SettingsManager.SaveChanges();
+				AllowToolController.Instance.WriteSettings();
 				var feedbackSound = checkOn ? SoundDefOf.Checkbox_TurnedOn : SoundDefOf.Checkbox_TurnedOff;
 				feedbackSound.PlayOneShotOnCamera();
 			}, MenuOptionPriority.Default, null, null, checkmarkButtonSize + labelMargin, rect => {

@@ -1,5 +1,4 @@
-﻿using HugsLib.Utils;
-using RimWorld;
+﻿using RimWorld;
 using Verse;
 using Verse.Sound;
 
@@ -28,8 +27,8 @@ namespace AllowTool {
 		}
 
 		private void AllowAllTheThings() {
-			var includeRotten = HugsLibUtility.ShiftIsHeld;
-			var includeNonHaulable = HugsLibUtility.ControlIsHeld;
+			var includeRotten = AllowToolUtility.ShiftIsHeld;
+			var includeNonHaulable = AllowToolUtility.ControlIsHeld;
 			var map = Find.CurrentMap;
 			if(map == null) return;
 			var things = Find.CurrentMap.listerThings.AllThings;

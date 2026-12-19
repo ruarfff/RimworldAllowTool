@@ -1,5 +1,4 @@
 ﻿// ReSharper disable UnassignedField.Global
-using HugsLib.Utils;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -52,7 +51,7 @@ namespace AllowTool {
 			public static Texture2D partyHunt;
 
 			static Textures() {
-				foreach (var fieldInfo in typeof(Textures).GetFields(HugsLibUtility.AllBindingFlags)) {
+				foreach (var fieldInfo in typeof(Textures).GetFields(AllowToolUtility.AllBindingFlags)) {
 					fieldInfo.SetValue(null, ContentFinder<Texture2D>.Get(fieldInfo.Name));
 				}
 			}

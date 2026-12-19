@@ -1,5 +1,4 @@
 ﻿using System;
-using HugsLib.Utils;
 using UnityEngine;
 using Verse;
 
@@ -108,7 +107,7 @@ namespace AllowTool {
 
 		private int DoIntSpinner(string label, int value, Listing_Standard listing, ref bool changed) {
 			void TryChangeValue(int delta, ref bool hasChanged) {
-				var newValue = Mathf.Clamp(value + delta * (HugsLibUtility.ShiftIsHeld ? 5 : 1), SpacingMinValue, SpacingMaxValue);
+				var newValue = Mathf.Clamp(value + delta * (AllowToolUtility.ShiftIsHeld ? 5 : 1), SpacingMinValue, SpacingMaxValue);
 				if (newValue != value) {
 					value = newValue;
 					hasChanged = true;

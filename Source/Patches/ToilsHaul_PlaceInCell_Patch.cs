@@ -13,8 +13,8 @@ namespace AllowTool.Patches {
 		public static void ClearHaulUrgently(Toil __result) {
 			var originalInitAction = __result.initAction;
 			__result.initAction = () => {
-				var carriedThing = __result.actor.carryTracker.CarriedThing;
-				if (carriedThing != null) {
+				var carriedThing = __result.actor?.carryTracker?.CarriedThing;
+				if (carriedThing != null && __result.actor.Map != null) {
 					__result.actor.Map.designationManager.TryRemoveDesignationOn(carriedThing, AllowToolDefOf.HaulUrgentlyDesignation);
 				}
 				originalInitAction();
